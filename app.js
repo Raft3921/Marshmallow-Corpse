@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GarmentMotion, HaloPull, SoftHair } from './motion.js';
 import { HandDrag } from './hands.js';
 import { AvatarRecorder } from './recording.js';
-import { HaloGlow, installContactShadows } from './lighting.js?v=20261218-2231';
+import { HaloGlow, installContactShadows } from './lighting.js?v=20261218-2240';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 
 const $ = id => document.getElementById(id);
@@ -537,14 +537,25 @@ function softenSkin(material){
   material.customProgramCacheKey=()=> 'soft-skin-v9';
 }
 
-function deepenClothShadows(material,colorFill=.46){
+function deepenClothShadows(material){
   material.onBeforeCompile=shader=>{
+    if(material.name==='Print'){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        #ifdef USE_MAP
+          vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+          float printLuminance=dot(sampledDiffuseColor.rgb,vec3(.2126,.7152,.0722));
+          float printInk=1.0-smoothstep(.01,.04,printLuminance);
+          sampledDiffuseColor.rgb=mix(vec3(1.0),sampledDiffuseColor.rgb,printInk);
+          diffuseColor*=sampledDiffuseColor;
+        #endif
+      `);
+    }
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
       .replace('#include <opaque_fragment>',`
         float clothVisibility=clamp(getShadowMask(),0.0,1.0);
         outgoingLight*=mix(vec3(.78),vec3(1.0),smoothstep(.10,.82,clothVisibility));
-        outgoingLight=mix(outgoingLight,diffuseColor.rgb,${colorFill});
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb,.46);
         #include <opaque_fragment>
       `);
   };
@@ -751,9 +762,9 @@ async function loadAvatar() {
       }
       for(const m of materials){
         if(/^(パーカー|フード|白シャツ|Print|リブ|ポケット)/.test(m.name)){
-          if(m.name==='Print')m.color.setRGB(2.28,2.16,2.02);
+          if(m.name==='Print')m.color.setRGB(.43,.43,.45);
           else if(m.name.startsWith('リブ'))m.color.setRGB(.31,.33,.37);
-          else if(m.name.startsWith('白シャツ'))m.color.setRGB(.88,.88,.88);
+          else if(m.name.startsWith('白シャツ'))m.color.setRGB(.43,.43,.45);
           else{
             m.color.setRGB(.43,.43,.45);
           }
@@ -814,7 +825,7 @@ async function loadAvatar() {
           m.needsUpdate=true;
         }
         if((m.name==='Print'||/^(パーカー|フード|白シャツ|リブ)/.test(m.name))&&!m.userData.contactShadow){
-          deepenClothShadows(m,m.name.startsWith('白シャツ')?.55:.46);
+          deepenClothShadows(m);
           m.userData.contactShadow=true;
           m.needsUpdate=true;
         }
