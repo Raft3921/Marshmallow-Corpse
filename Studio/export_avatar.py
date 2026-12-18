@@ -1,5 +1,6 @@
 """Build a portable avatar from the editable model. Run once in background Blender."""
 import json
+import random
 import re
 import sys
 from pathlib import Path
@@ -130,6 +131,8 @@ def trim(coords, detail, name):
         coords[:,0] -= np.sign(x)*.017*smooth(.24,.43,abs(x))*smooth(1.42,1.23,z)
 
 def ruffle_flyaways(obj):
+    if not any(part in obj.name for part in ('毛先の遊び','耳の後れ毛','薄房')):
+        return
     mesh=obj.data
     coords=np.empty(len(mesh.vertices)*3,np.float32)
     mesh.vertices.foreach_get('co',coords)
@@ -170,7 +173,8 @@ def ruffle_flyaways(obj):
         if abs(center[1])<.20 and center[0]>-.04 and center[2]<1.40:
             continue
         seed=name_seed+current*101
-        if seed%11:
+        variation_rng=random.Random(seed)
+        if variation_rng.random()>.50:
             continue
         selected.add(current)
         vertical=(points[:,2]-points[:,2].min())/height
@@ -189,15 +193,15 @@ def ruffle_flyaways(obj):
             side=np.array([1.,0.,0.])
         else:
             side/=side_length
-        variation=((seed//7)%5)/4.
-        ease=smooth(.70,.98,t)
-        wind=((seed//11)%5-2)*.24
-        lift=.16 if seed%3==0 else .03 if seed%3==1 else -.08
+        variation=variation_rng.random()
+        ease=smooth(.55,.98,t)
+        wind=variation_rng.uniform(-.75,.75)
+        lift=variation_rng.uniform(-.18,.24)
         direction=outward+side*wind+np.array([0.,0.,lift])
         direction/=max(1e-5,np.linalg.norm(direction))
-        extension=.035+.035*variation
+        extension=.06+.06*variation
         displacement=direction[None,:]*(extension*ease)[:,None]
-        displacement+=side[None,:]*(.006+.006*variation)*ease[:,None]
+        displacement+=side[None,:]*variation_rng.uniform(.02,.04)*ease[:,None]
         positions[component]=centerline+(points-centerline)*.5+displacement
     mesh.vertices.foreach_set('co',coords)
     mesh.update()
