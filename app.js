@@ -81,13 +81,14 @@ function fitView() {
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
   if(viewDirty) {
     const highResolution=Boolean(recordSize)||Number($('quality').value)>1;
-    const resolution=compactDevice?640:highResolution?1536:1024;
+    const resolution=compactDevice?512:highResolution?1024:640;
     if(keyLight.shadow.mapSize.x!==resolution){
       keyLight.shadow.map?.dispose();
       keyLight.shadow.map=null;
       keyLight.shadow.mapSize.set(resolution,resolution);
     }
-    renderer.setPixelRatio(recordSize?1:Math.min(devicePixelRatio*Number($('quality').value),2));
+    const displayPixelRatio=Math.min(devicePixelRatio,1.5);
+    renderer.setPixelRatio(recordSize?1:Math.min(displayPixelRatio*Number($('quality').value),1.75));
     renderer.setSize(recordSize?.width??width,recordSize?.height??height,false);
     viewDirty=false;
   }
@@ -776,7 +777,7 @@ async function loadAvatar() {
             m.emissive?.setRGB(0,0,0);
             m.emissiveIntensity=0;
             m.transparent=true;
-            m.opacity=.10;
+            m.opacity=.06;
             m.depthWrite=false;
             m.side=T.DoubleSide;
             m.needsUpdate=true;
