@@ -140,7 +140,9 @@ def ruffle_flyaways(obj):
         neighbors[a].append(b)
         neighbors[b].append(a)
     visited=np.zeros(len(positions),dtype=bool)
+    component_ids=np.full(len(positions),-1,np.int32)
     name_seed=sum((i+1)*ord(char) for i,char in enumerate(obj.name))
+    selected=set()
     component_number=0
     for start in range(len(positions)):
         if visited[start]:
@@ -155,40 +157,67 @@ def ruffle_flyaways(obj):
                 if not visited[neighbor]:
                     visited[neighbor]=True
                     pending.append(neighbor)
+        current=component_number
+        component_number+=1
+        component_ids[component]=current
         if len(component)<60:
             continue
         points=positions[component].copy()
         height=points[:,2].max()-points[:,2].min()
         if height<.18:
             continue
-        seed=name_seed+component_number*11
+        center=points.mean(axis=0)
+        if abs(center[1])<.20 and center[0]>-.04 and center[2]<1.40:
+            continue
+        seed=name_seed+current*101
+        if seed%11:
+            continue
+        selected.add(current)
         vertical=(points[:,2]-points[:,2].min())/height
-        t=np.clip(vertical if seed%4==0 else 1.-vertical,0.,1.)
-        ease=smooth(.04,.58,t)
-        normal=np.column_stack((points[:,0]/.48,points[:,1]/.48,(points[:,2]-1.08)/.58))
-        normal/=np.maximum(1e-5,np.linalg.norm(normal,axis=1,keepdims=True))
-        side=np.column_stack((-normal[:,1],normal[:,0],np.zeros(len(points))))
-        side_length=np.linalg.norm(side,axis=1,keepdims=True)
-        fallback=np.array([np.cos(component_number),np.sin(component_number),0.])
-        side=np.where(side_length<1e-4,fallback,side/np.maximum(side_length,1e-5))
-        phase=(seed*2.39996323)%(2*np.pi)
-        variation=((name_seed+component_number*7)%5)/4.
-        amp=.010+.012*variation
-        is_spike=seed%5==0
-        if is_spike:
-            amp+=.025+.018*variation
-        wave=np.sin(t*7.2+phase)*(.009+.007*variation)
-        wave+=np.sin(t*12.7-phase)*.004
-        tip=smooth(.58,.98,t)
-        tip_direction=np.array([np.cos(phase),np.sin(phase),.85*np.sin(phase*1.7)])
-        tip_length=(.018+.020*variation) if is_spike else .004
-        displacement=normal*(amp*ease)[:,None]+side*(wave*ease)[:,None]
-        displacement[:,2]+=np.cos(t*5.6+phase*1.3)*(.004+.004*variation)*ease
-        displacement+=tip[:,None]*tip_direction[None,:]*tip_length
-        positions[component]+=displacement
-        component_number+=1
+        t=np.clip(1.-vertical,0.,1.)
+        bins=np.minimum(np.rint(t*10).astype(int),10)
+        bin_centers=np.array([points[bins==i].mean(axis=0) for i in range(11) if np.any(bins==i)])
+        bin_positions=np.array([i for i in range(11) if np.any(bins==i)])/10.
+        centerline=np.column_stack([
+            np.interp(t,bin_positions,bin_centers[:,axis]) for axis in range(3)
+        ])
+        outward=np.array([center[0]/.48,center[1]/.48,(center[2]-1.08)/.58])
+        outward/=max(1e-5,np.linalg.norm(outward))
+        side=np.cross(np.array([0.,0.,1.]),outward)
+        side_length=np.linalg.norm(side)
+        if side_length<1e-5:
+            side=np.array([1.,0.,0.])
+        else:
+            side/=side_length
+        variation=((seed//7)%5)/4.
+        ease=smooth(.70,.98,t)
+        wind=((seed//11)%5-2)*.24
+        lift=.16 if seed%3==0 else .03 if seed%3==1 else -.08
+        direction=outward+side*wind+np.array([0.,0.,lift])
+        direction/=max(1e-5,np.linalg.norm(direction))
+        extension=.035+.035*variation
+        displacement=direction[None,:]*(extension*ease)[:,None]
+        displacement+=side[None,:]*(.006+.006*variation)*ease[:,None]
+        positions[component]=centerline+(points-centerline)*.5+displacement
     mesh.vertices.foreach_set('co',coords)
     mesh.update()
+    if not selected:
+        return
+    material=bpy.data.materials.get('HairDetailFlyaway')
+    if material is None:
+        material=bpy.data.materials.new('HairDetailFlyaway')
+        material.diffuse_color=(.94,.93,1.,1.)
+        material.use_nodes=True
+        shader=next(node for node in material.node_tree.nodes if node.type=='BSDF_PRINCIPLED')
+        shader.inputs['Base Color'].default_value=(.94,.93,1.,1.)
+        shader.inputs['Roughness'].default_value=.92
+    material_index=mesh.materials.find(material.name)
+    if material_index<0:
+        mesh.materials.append(material)
+        material_index=len(mesh.materials)-1
+    for polygon in mesh.polygons:
+        if component_ids[polygon.vertices[0]] in selected:
+            polygon.material_index=material_index
 
 def dress(coords,name):
     x,y,z=coords.T.copy()
