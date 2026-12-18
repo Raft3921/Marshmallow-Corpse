@@ -683,7 +683,9 @@ function drive(p,time,dt){
   }
 }
 
+const avatarVersion=new URL(import.meta.url).searchParams.get('v');
 const avatarUrl=new URL('avatar.glb.gz',assets);
+if(avatarVersion)avatarUrl.searchParams.set('v',avatarVersion);
 let avatarRevision;
 async function readAvatarRevision(){
   const response=await fetch(avatarUrl,{method:'HEAD',cache:'no-store'});
