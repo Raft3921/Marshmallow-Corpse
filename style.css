@@ -1,0 +1,65 @@
+:root{color-scheme:dark;--bg:#16141c;--panel:#201c28;--line:#393244;--text:#f5effa;--muted:#bcb0c7;--accent:#e5c5fa;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 278px;min-height:100dvh;gap:1px;background:var(--line)}
+#stage{position:relative;min-height:480px;overflow:hidden;background:#25212e}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:default}
+canvas:active{cursor:defaultbing}
+header,.stage-controls{position:absolute;top:22px;display:flex;align-items:center;gap:10px}
+header{left:24px;pointer-events:none}
+.stage-controls{right:24px}
+.sigil{font-size:30px;line-height:1;color:var(--accent)}
+h1{font-size:15px;font-weight:650;letter-spacing:.14em;margin:0}
+#notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#16141ce8;padding:14px 18px;border-radius:10px;max-width:88%;white-space:normal}
+aside{background:var(--panel);padding:22px 18px;display:flex;flex-direction:column;gap:22px}
+aside section+section{border-top:1px solid var(--line);padding-top:17px}
+h2{font-size:14px;margin:0 0 12px}
+label,#status{font-size:12px;color:var(--muted);line-height:1.45}
+label{display:block;margin:10px 0 4px}
+#status{margin:9px 0 0;min-height:1.45em}
+button,select{font:inherit;font-size:12px;border:1px solid var(--line);padding:9px 12px;border-radius:8px;color:inherit;background:#2c2636}
+button{cursor:pointer}
+button:enabled:hover,select:hover{border-color:#a489b6;background:#3e324a}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.52;cursor:default}
+.primary,#calibrate,select{width:100%;margin-bottom:5px}
+.primary,button[aria-pressed=true]{background:var(--accent);color:#23172b;border-color:transparent;font-weight:650}
+.primary:enabled:hover,button[aria-pressed=true]:hover{background:#efd7fd;color:#23172b}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+video{display:none;width:100%;max-height:134px;object-fit:cover;background:#17141c;border-radius:8px;margin:6px 0 9px;transform:scaleX(-1)}
+video.on{display:block}
+body.clean main{display:block;height:100dvh}
+body.clean #stage{height:100%;min-height:0}
+body.clean aside,body.clean header,body.clean .stage-controls{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+@media(max-width:760px){
+  main{grid-template-columns:minmax(0,1fr);min-height:100svh}
+  #stage{height:48svh;min-height:300px;max-height:520px}
+  aside{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 12px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  aside section+section{padding-top:0;border:0}
+  header{left:12px;top:12px}.stage-controls{right:10px;top:10px;gap:5px}
+  .stage-controls button{padding:9px 10px;font-size:12px}
+  h1{font-size:12px}
+  #status{min-height:2.7em}
+  .lighting-controls{grid-column:1/-1}
+  video.on{max-height:100px}
+  button,select,summary{min-height:42px}
+}
+@media(max-width:390px){#stage{height:43svh;min-height:270px}aside{grid-template-columns:1fr}aside section+section{border-top:1px solid var(--line);padding-top:12px}.lighting-controls{grid-column:auto}}
+
+.record-status{position:absolute;right:24px;bottom:18px;pointer-events:none;background:#17131cdf;padding:7px 11px;border-radius:8px;color:#f5e4f4;font:12px -apple-system,BlinkMacSystemFont,sans-serif}
+.record-status:empty{display:none}
+body.recording #record{background:#ffc1cc;color:#2c1725;border-color:transparent}
+body.recording canvas{object-fit:contain}
+body.clean.recording .stage-controls{display:flex}
+body.clean.recording .stage-controls button:not(#record){display:none}
+.help{color:var(--muted);font-size:12px;line-height:1.55;margin-top:12px}
+.help summary{cursor:pointer}
+
+.shadow-toggle{display:flex;align-items:center;gap:7px;cursor:pointer;margin:10px 0}
+.shadow-toggle input{accent-color:var(--accent)}
+.lighting-controls input[type=range]{width:100%;accent-color:var(--accent);margin:2px 0 5px}
+.lighting-controls input[type=color]{width:100%;height:30px;background:#2c2636;border:1px solid var(--line);border-radius:6px;padding:3px}
+
+.avatar-update{position:absolute;bottom:18px;left:22px;background:var(--accent);color:#23172b;border-color:transparent;font-weight:650}
+.avatar-update:enabled:hover{background:#efd7fd;color:#23172b}
