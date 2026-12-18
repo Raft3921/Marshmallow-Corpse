@@ -730,10 +730,14 @@ async function loadAvatar() {
   const fineStrands=new T.MeshBasicMaterial({
     name:'HairDetail',map:hairDetail.pigment,color:0xe5e4ef,side:T.DoubleSide
   });
+  const flyawayStrands=new T.MeshBasicMaterial({
+    name:'HairDetailFlyaway',color:0xf1eff7,side:T.DoubleSide
+  });
   const fineHairTints={
     HairDetailShadow:0xc9c7d4,
     HairDetailSilver:0xe2e1ec,
-    HairDetailSilk:0xf1eff7
+    HairDetailSilk:0xf1eff7,
+    HairDetailFlyaway:0xf1eff7
   };
   function meshesForRole(obj,role,attributes){
     const meshes=[];
@@ -764,6 +768,11 @@ async function loadAvatar() {
       motions.push({obj,phase:phases[role]??Number(role.slice(8))*.81,ink:role.startsWith('OrbitInk'),velocity:new T.Vector3()});
     }
     if(obj.isMesh){
+      if(Array.isArray(obj.material)){
+        obj.material=obj.material.map(material=>material.name==='HairDetailFlyaway'?flyawayStrands:material);
+      }else if(obj.material?.name==='HairDetailFlyaway'){
+        obj.material=flyawayStrands;
+      }
       if(obj.material?.name==='HairDetail')obj.material=fineStrands;
       const materials=Array.isArray(obj.material)?obj.material:[obj.material];
       const hair=materials.some(m=>m.name==='HairSurface');
@@ -809,13 +818,17 @@ async function loadAvatar() {
             m.needsUpdate=true;
           }
           if(!isSurface){
+            if(m.name!=='HairDetailFlyaway'){
+              m.visible=false;
+              continue;
+            }
             m.color.setHex(fineHairTints[m.name]??0xe5e4ef);
             m.roughness=.88;
             m.emissive?.setRGB(0,0,0);
             m.emissiveIntensity=0;
             m.transparent=true;
-            m.opacity=m.name==='HairDetailShadow'?.035:m.name==='HairDetailSilk'?.20:.16;
-            m.depthWrite=false;
+            m.opacity=.42;
+            m.depthWrite=true;
             m.side=T.DoubleSide;
             m.needsUpdate=true;
             if(m.isMeshPhysicalMaterial){
