@@ -111,9 +111,9 @@ function updateShadows(){
   keyLight.shadow.camera.far=10;
 
   keyLight.shadow.camera.updateProjectionMatrix();
-  for(const [mesh,hair] of casters){
+  for(const [mesh,receivesShadow] of casters){
     mesh.castShadow=enabled;
-    mesh.receiveShadow=enabled;
+    mesh.receiveShadow=enabled&&receivesShadow;
   }
   haloGlow.stage.material.uniforms.atmosphere.value=$('background').value==='dark';
   fitView();
@@ -769,7 +769,7 @@ async function loadAvatar() {
       const clothing=materials.some(m=>/^(パーカー|白シャツ|フード|Print|リブ)/.test(m.name));
       if(hair||skin||clothing){
         obj.userData.skin=skin;
-        casters.push([obj,hair]);
+        casters.push([obj,!obj.name.startsWith('パーカーの袖')]);
       }
       if(obj.name.startsWith('天使の輪｜平たい造形')||obj.parent?.name.startsWith('天使の輪｜平たい造形')){
         haloGlow.add(obj);
@@ -812,7 +812,7 @@ async function loadAvatar() {
             m.emissive?.setRGB(0,0,0);
             m.emissiveIntensity=0;
             m.transparent=true;
-            m.opacity=.06;
+            m.opacity=m.name==='HairDetailShadow'?.035:m.name==='HairDetailSilk'?.20:.16;
             m.depthWrite=false;
             m.side=T.DoubleSide;
             m.needsUpdate=true;
