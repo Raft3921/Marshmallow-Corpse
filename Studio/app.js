@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GarmentMotion, HaloPull, SoftHair } from './motion.js';
 import { HandDrag } from './hands.js';
 import { AvatarRecorder } from './recording.js';
-import { HaloGlow, installContactShadows } from './lighting.js?v=20261218-2240';
+import { HaloGlow, installContactShadows } from './lighting.js?v=20261218-2246';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 
 const $ = id => document.getElementById(id);
@@ -537,19 +537,33 @@ function softenSkin(material){
   material.customProgramCacheKey=()=> 'soft-skin-v9';
 }
 
+function normalizePrintBackground(material){
+  const source=material.map?.image;
+  if(!source)throw new Error('The hoodie print texture is unavailable');
+  const canvas=document.createElement('canvas');
+  canvas.width=source.width;
+  canvas.height=source.height;
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)throw new Error('Unable to create a canvas for the hoodie print texture');
+  context.drawImage(source,0,0);
+  const image=context.getImageData(0,0,canvas.width,canvas.height);
+  for(let i=0;i<image.data.length;i+=4){
+    const luminance=.2126*image.data[i]+.7152*image.data[i+1]+.0722*image.data[i+2];
+    const value=clamp((luminance-24)/40);
+    const background=value*value*(3-2*value);
+    image.data[i]=Math.round(image.data[i]+(255-image.data[i])*background);
+    image.data[i+1]=Math.round(image.data[i+1]+(255-image.data[i+1])*background);
+    image.data[i+2]=Math.round(image.data[i+2]+(255-image.data[i+2])*background);
+  }
+  context.putImageData(image,0,0);
+  const map=material.map.clone();
+  map.image=canvas;
+  map.needsUpdate=true;
+  material.map=map;
+}
+
 function deepenClothShadows(material){
   material.onBeforeCompile=shader=>{
-    if(material.name==='Print'){
-      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        #ifdef USE_MAP
-          vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-          float printLuminance=dot(sampledDiffuseColor.rgb,vec3(.2126,.7152,.0722));
-          float printInk=1.0-smoothstep(.01,.04,printLuminance);
-          sampledDiffuseColor.rgb=mix(vec3(1.0),sampledDiffuseColor.rgb,printInk);
-          diffuseColor*=sampledDiffuseColor;
-        #endif
-      `);
-    }
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
       .replace('#include <opaque_fragment>',`
@@ -762,7 +776,10 @@ async function loadAvatar() {
       }
       for(const m of materials){
         if(/^(パーカー|フード|白シャツ|Print|リブ|ポケット)/.test(m.name)){
-          if(m.name==='Print')m.color.setRGB(.43,.43,.45);
+          if(m.name==='Print'){
+            m.color.setRGB(.43,.43,.45);
+            normalizePrintBackground(m);
+          }
           else if(m.name.startsWith('リブ'))m.color.setRGB(.31,.33,.37);
           else if(m.name.startsWith('白シャツ'))m.color.setRGB(.43,.43,.45);
           else{
