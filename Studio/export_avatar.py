@@ -478,6 +478,16 @@ if hair_meshes:
 
 fine_hairs=[o for o in objects if o.name.startswith('細い毛束と浮き毛｜')]
 if fine_hairs:
+    for o in fine_hairs:
+        if o.data.shape_keys:
+            for key in reversed(list(o.data.shape_keys.key_blocks)):
+                o.shape_key_remove(key)
+        coordinates=np.empty(len(o.data.vertices)*3,np.float32)
+        o.data.vertices.foreach_get('co',coordinates)
+        coordinates.reshape(-1,3)[:,:2]*=.96
+        o.data.vertices.foreach_set('co',coordinates)
+        o.data.update()
+        reduce(o,.55)
     bpy.ops.object.select_all(action='DESELECT')
     for o in fine_hairs:
         o.select_set(True)

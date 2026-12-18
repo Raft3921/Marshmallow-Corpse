@@ -12,9 +12,9 @@ export function installContactShadows(){
     float searchRadius = max(1.2, softness * 1.1) * shadowMapSize.x / 1024.0;
     float blockerDepth = 0.0;
     float blockers = 0.0;
-    for(int i=0; i<8; i++){
+    for(int i=0; i<4; i++){
       float a = float(i) * 2.39996323;
-      vec2 offset = vec2(cos(a),sin(a))*sqrt((float(i)+0.5)/8.0);
+      vec2 offset = vec2(cos(a),sin(a))*sqrt((float(i)+0.5)/4.0);
       float sampleDepth = texture2D(shadowMap,shadowCoord.xy+offset*texel*searchRadius).r;
       if(sampleDepth < shadowCoord.z){
         blockerDepth += sampleDepth;
@@ -29,13 +29,13 @@ export function installContactShadows(){
       float radius = clamp(0.45 + separation*softness*2.4,0.45,softness*1.2+0.65);
       radius *= shadowMapSize.x/1024.0;
       shadow = 0.0;
-      for(int i=0; i<16; i++){
+      for(int i=0; i<12; i++){
         float a = float(i)*2.39996323;
-        vec2 offset = vec2(cos(a),sin(a))*sqrt((float(i)+0.5)/16.0);
+        vec2 offset = vec2(cos(a),sin(a))*sqrt((float(i)+0.5)/12.0);
         float sampleDepth = texture2D(shadowMap,shadowCoord.xy+offset*texel*radius).r;
         shadow += step(shadowCoord.z,sampleDepth);
       }
-      shadow /= 16.0;
+      shadow /= 12.0;
       if(shadowRadius < 0.0)shadow = smoothstep(0.28,0.72,shadow);
     }
   `);
@@ -115,8 +115,8 @@ const stageFragment=`
     }
     bool innerVisible=rawDepth+.0005>=contactDepth;
     bool outerVisible=rawDepth+.0005>=outerContactDepth;
-    bool innerOutline=coverage<.6&&contact.a>.95&&innerVisible;
-    bool outerOutline=coverage<.6&&!innerOutline&&outerContact.a>.95&&outerVisible;
+    bool innerOutline=coverage<.12&&contact.a>.95&&innerVisible;
+    bool outerOutline=coverage<.12&&!innerOutline&&outerContact.a>.95&&outerVisible;
     bool outsideOutline=innerOutline||outerOutline;
     vec3 outlineColor=contact.rgb/max(contact.a,.001)*.12;
     vec3 outerOutlineColor=outerContact.rgb/max(outerContact.a,.001)*.06;
