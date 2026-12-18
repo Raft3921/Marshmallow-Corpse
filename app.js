@@ -55,7 +55,7 @@ keyLight.shadow.mapSize.set(1024,1024);
 keyLight.shadow.camera.left=-1.35;keyLight.shadow.camera.right=1.35;
 keyLight.shadow.camera.top=1.43;keyLight.shadow.camera.bottom=-1.42;
 keyLight.shadow.camera.near=.35;keyLight.shadow.camera.far=9;
-keyLight.shadow.normalBias=.006;
+keyLight.shadow.normalBias=.01;
 keyLight.shadow.bias=-.00016;
 keyLight.shadow.radius=4.5;
 scene.add(keyLight,keyLight.target);
@@ -467,7 +467,7 @@ function fabricNormal(){
   const size=128,data=new Uint8Array(size*size*4);
   const h=(x,y)=>{
     const u=x*Math.PI/8, v=y*Math.PI/8;
-    return .56*Math.sin(u)*Math.cos(v*.5)+.56*Math.sin(v)*Math.cos(u*.5)+.13*Math.cos(3*u+v);
+    return .20*Math.sin(u)*Math.cos(v*.5)+.20*Math.sin(v)*Math.cos(u*.5)+.04*Math.cos(3*u+v);
   };
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const dx=h(x+1,y)-h(x-1,y),dy=h(x,y+1)-h(x,y-1);
@@ -477,7 +477,7 @@ function fabricNormal(){
   const texture=new T.DataTexture(data,size,size);
   texture.wrapS=texture.wrapT=T.RepeatWrapping;
   texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
-  texture.generateMipmaps=true;texture.repeat.set(9,9);texture.needsUpdate=true;
+  texture.generateMipmaps=true;texture.repeat.set(2,2);texture.needsUpdate=true;
   return texture;
 }
 function softenSkin(material){
@@ -542,7 +542,7 @@ function deepenClothShadows(material){
       .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
       .replace('#include <opaque_fragment>',`
         float clothVisibility=clamp(getShadowMask(),0.0,1.0);
-        outgoingLight*=mix(vec3(.70,.71,.76),vec3(1.0),smoothstep(.08,.92,clothVisibility));
+        outgoingLight*=mix(vec3(.58,.60,.67),vec3(1.0),smoothstep(.10,.82,clothVisibility));
         #include <opaque_fragment>
       `);
   };
@@ -563,12 +563,12 @@ function hairTextures(){
     const streak=fiber(u,v),ribbon=Math.sin(tau*(6*v+.085*Math.sin(6*u)))*.74+
       Math.cos(tau*(9*v+u*.17))*.26;
     const root=.70*Math.pow(1-u,3)+.30*Math.pow(u,3);
-    const pale=238-29*root+streak*17+ribbon*11;
+    const pale=245-19*root+streak*2+ribbon;
     const transverse=fiber(u,v+1/size)-fiber(u,v-1/size);
     const along=fiber(u+1/size,v)-fiber(u-1/size,v);
     const i=(row*size+column)*4;
     color.set([pale-3,pale-1,pale+4,255],i);
-    normal.set([128-along*20,128-transverse*24,253,255],i);
+    normal.set([128-along*4,128-transverse*5,253,255],i);
   }
   const makeTexture=bytes=>{
     const texture=new T.DataTexture(bytes,size,size);
@@ -699,8 +699,13 @@ async function loadAvatar() {
   avatar=file.scene;scene.add(avatar);avatar.updateMatrixWorld(true);
   const hairDetail=hairTextures(), weave=fabricNormal(), ribbons=[];
   const fineStrands=new T.MeshBasicMaterial({
-    name:'HairDetail',map:hairDetail.pigment,color:0xb8b8c5,side:T.DoubleSide
+    name:'HairDetail',map:hairDetail.pigment,color:0xe5e4ef,side:T.DoubleSide
   });
+  const fineHairTints={
+    HairDetailShadow:0xc9c7d4,
+    HairDetailSilver:0xe2e1ec,
+    HairDetailSilk:0xf1eff7
+  };
   function meshesForRole(obj,role,attributes){
     const meshes=[];
     obj.traverse(child=>{
@@ -749,21 +754,36 @@ async function loadAvatar() {
           else m.color.setRGB(.43,.45,.49);
           m.needsUpdate=true;
         }
-        if(m.name==='HairSurface'||m.name==='HairDetail'){
-          obj.castShadow=true;obj.receiveShadow=true;
-          if(!m.map){
-            m.map=hairDetail.pigment;
-            m.normalMap=hairDetail.relief;
-            m.normalScale.set(.23,.34);
-            m.color.setRGB(.94,.96,1.0);
-            m.roughness=.51;
-            m.emissiveIntensity=.46;
+        if(m.name==='HairSurface'||m.name.startsWith('HairDetail')){
+          const isSurface=m.name==='HairSurface';
+          if(isSurface){obj.castShadow=true;obj.receiveShadow=true;}
+          if(isSurface){
+            m.map=null;
+            m.normalMap=null;
+            m.color.setHex(0xebeefa);
+            m.roughness=.86;
+            m.emissiveIntensity=.03;
             if(m.isMeshPhysicalMaterial){
-              m.anisotropy=.66;
+              m.anisotropy=.18;
               m.anisotropyRotation=Math.PI/2;
-              m.specularIntensity=.49;
+              m.specularIntensity=.14;
             }
             m.needsUpdate=true;
+          }
+          if(!isSurface){
+            m.color.setHex(fineHairTints[m.name]??0xe5e4ef);
+            m.roughness=.88;
+            m.emissive?.setRGB(0,0,0);
+            m.emissiveIntensity=0;
+            m.transparent=true;
+            m.opacity=.10;
+            m.depthWrite=false;
+            m.side=T.DoubleSide;
+            m.needsUpdate=true;
+            if(m.isMeshPhysicalMaterial){
+              m.anisotropy=.28;
+              m.specularIntensity=.28;
+            }
           }
         }
         if(m.name==='Skin'||m.name==='NeckSkin'){
@@ -781,7 +801,7 @@ async function loadAvatar() {
         }
         if((m.name==='Print'||/^(パーカー|フード|白シャツ)/.test(m.name))&&!m.normalMap){
           m.normalMap=weave;
-          m.normalScale.set(m.name.startsWith('白シャツ')?.10:.22,m.name.startsWith('白シャツ')?.10:.22);
+          m.normalScale.set(m.name.startsWith('白シャツ')?.02:.04,m.name.startsWith('白シャツ')?.02:.04);
           m.needsUpdate=true;
         }
         if((m.name==='Print'||/^(パーカー|フード|白シャツ|リブ)/.test(m.name))&&!m.userData.contactShadow){

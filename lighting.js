@@ -9,7 +9,7 @@ export function installContactShadows(){
   T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(original,`
     vec2 texel = 1.0 / shadowMapSize;
     float softness = abs(shadowRadius);
-    float searchRadius = max(2.0, softness * 1.8) * shadowMapSize.x / 1024.0;
+    float searchRadius = max(1.2, softness * 1.1) * shadowMapSize.x / 1024.0;
     float blockerDepth = 0.0;
     float blockers = 0.0;
     for(int i=0; i<8; i++){
@@ -26,7 +26,7 @@ export function installContactShadows(){
       // The orthographic depth range is 9.65 model units. A close blocker
       // yields a narrow penumbra; distant blockers have wider soft edges.
       float separation = max(0.0,shadowCoord.z-averageDepth)*9.65;
-      float radius = clamp(0.65 + separation*softness*9.0,0.65,softness*2.5+1.0);
+      float radius = clamp(0.45 + separation*softness*2.4,0.45,softness*1.2+0.65);
       radius *= shadowMapSize.x/1024.0;
       shadow = 0.0;
       for(int i=0; i<16; i++){
@@ -95,21 +95,31 @@ const stageFragment=`
     bool back=coverage<.001;
     vec4 contact=vec4(0.0);
     vec4 outerContact=vec4(0.0);
+    float contactDepth=1.0;
+    float outerContactDepth=1.0;
     for(int y=-1;y<=1;y++){
       for(int x=-1;x<=1;x++){
         if(x==0&&y==0)continue;
         vec2 offset=vec2(float(x),float(y))*pixelStep;
         vec4 sampleColor=texture2D(stageColor,uv+offset);
-        if(sampleColor.a>contact.a)contact=sampleColor;
+        if(sampleColor.a>contact.a){
+          contact=sampleColor;
+          contactDepth=texture2D(stageDepth,uv+offset).r;
+        }
         sampleColor=texture2D(stageColor,uv+offset*2.0);
-        if(sampleColor.a>outerContact.a)outerContact=sampleColor;
+        if(sampleColor.a>outerContact.a){
+          outerContact=sampleColor;
+          outerContactDepth=texture2D(stageDepth,uv+offset*2.0).r;
+        }
       }
     }
-    bool innerOutline=coverage<.001&&contact.a>.5;
-    bool outerOutline=coverage<.001&&!innerOutline&&outerContact.a>.5;
+    bool innerVisible=rawDepth+.0005>=contactDepth;
+    bool outerVisible=rawDepth+.0005>=outerContactDepth;
+    bool innerOutline=coverage<.6&&contact.a>.95&&innerVisible;
+    bool outerOutline=coverage<.6&&!innerOutline&&outerContact.a>.95&&outerVisible;
     bool outsideOutline=innerOutline||outerOutline;
-    vec3 outlineColor=contact.rgb/max(contact.a,.001)*.28;
-    vec3 outerOutlineColor=outerContact.rgb/max(outerContact.a,.001)*.18;
+    vec3 outlineColor=contact.rgb/max(contact.a,.001)*.12;
+    vec3 outerOutlineColor=outerContact.rgb/max(outerContact.a,.001)*.06;
     vec2 fromLight=(uv-vec2(.23,.67))*vec2(aspect,1.0);
     vec2 fromRim=(uv-vec2(.82,.39))*vec2(aspect,1.0);
     float warm=exp(-dot(fromLight,fromLight)*5.20);
@@ -166,7 +176,8 @@ export class StageLighting {
     const {x:width,y:height}=this.size;
     if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height);
     const values=this.material.uniforms;
-    values.pixelStep.value.set(1/width,1/height);
+    const outlineStepPixels=2;
+    values.pixelStep.value.set(outlineStepPixels/width,outlineStepPixels/height);
     values.distanceRange.value=camera.far-camera.near;
     values.nearPlane.value=camera.near;
     values.aspect.value=width/height;
