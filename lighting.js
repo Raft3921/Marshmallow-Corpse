@@ -93,23 +93,23 @@ const stageFragment=`
     vec4 stage=texture2D(stageColor,uv);
     float coverage=clamp(stage.a,0.0,1.0);
     bool back=coverage<.001;
-    if(back&&!atmosphere){
-      gl_FragColor=vec4(chromaColor,1.0);
-      #include <colorspace_fragment>
-      return;
-    }
-    vec2 outlineStep=pixelStep*1.35;
-    float adjacentCoverage=0.0;
-    float widerCoverage=0.0;
+    vec4 contact=vec4(0.0);
+    vec4 outerContact=vec4(0.0);
     for(int y=-1;y<=1;y++){
       for(int x=-1;x<=1;x++){
         if(x==0&&y==0)continue;
-        vec2 offset=vec2(float(x),float(y))*outlineStep;
-        adjacentCoverage=max(adjacentCoverage,texture2D(stageColor,uv+offset).a);
-        widerCoverage=max(widerCoverage,texture2D(stageColor,uv+offset*2.0).a);
+        vec2 offset=vec2(float(x),float(y))*pixelStep;
+        vec4 sampleColor=texture2D(stageColor,uv+offset);
+        if(sampleColor.a>contact.a)contact=sampleColor;
+        sampleColor=texture2D(stageColor,uv+offset*2.0);
+        if(sampleColor.a>outerContact.a)outerContact=sampleColor;
       }
     }
-    float outerEdge=(1.0-smoothstep(.015,.12,coverage))*smoothstep(.18,.58,max(adjacentCoverage,widerCoverage));
+    bool innerOutline=coverage<.001&&contact.a>.5;
+    bool outerOutline=coverage<.001&&!innerOutline&&outerContact.a>.5;
+    bool outsideOutline=innerOutline||outerOutline;
+    vec3 outlineColor=contact.rgb/max(contact.a,.001)*.28;
+    vec3 outerOutlineColor=outerContact.rgb/max(outerContact.a,.001)*.18;
     vec2 fromLight=(uv-vec2(.23,.67))*vec2(aspect,1.0);
     vec2 fromRim=(uv-vec2(.82,.39))*vec2(aspect,1.0);
     float warm=exp(-dot(fromLight,fromLight)*5.20);
@@ -118,6 +118,11 @@ const stageFragment=`
     vec3 night=vec3(.017,.014,.022);
     vec3 mist=vec3(.29,.24,.22)*warm + vec3(.105,.127,.174)*cool + vec3(.038,.035,.043)*lowHaze;
     vec3 background=night+mist*.33;
+    if(back&&!atmosphere&&!outsideOutline){
+      gl_FragColor=vec4(chromaColor,1.0);
+      #include <colorspace_fragment>
+      return;
+    }
     vec3 color=background;
     if(!back){
       float depth=rawDepth*distanceRange+nearPlane;
@@ -131,10 +136,10 @@ const stageFragment=`
       }
     }
     if(atmosphere)color=mix(background,color,coverage);
-    color=mix(color,vec3(.012,.010,.016),outerEdge*.32);
+    if(outsideOutline)color=innerOutline?outlineColor:outerOutlineColor;
     gl_FragColor=vec4(color,1.0);
     #include <tonemapping_fragment>
-    if(!atmosphere)gl_FragColor.rgb=mix(chromaColor,gl_FragColor.rgb,coverage);
+    if(!atmosphere&&!outsideOutline)gl_FragColor.rgb=mix(chromaColor,gl_FragColor.rgb,coverage);
     #include <colorspace_fragment>
   }
 `;
@@ -161,8 +166,7 @@ export class StageLighting {
     const {x:width,y:height}=this.size;
     if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height);
     const values=this.material.uniforms;
-    const thickness=T.MathUtils.clamp(height/555,1.12,1.95);
-    values.pixelStep.value.set(thickness/width,thickness/height);
+    values.pixelStep.value.set(1/width,1/height);
     values.distanceRange.value=camera.far-camera.near;
     values.nearPlane.value=camera.near;
     values.aspect.value=width/height;
