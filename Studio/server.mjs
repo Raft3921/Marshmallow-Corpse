@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('.',import.meta.url));
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8',
   '.json':'application/json','.png':'image/png','.wasm':'application/wasm','.glb':'model/gltf-binary','.task':'application/octet-stream'};
-const publicFiles=new Set(['index.html','app.js','style.css','tracker.js','motion.js','hands.js','recording.js','lighting.js']);
+const publicFiles=new Set(['index.html','app.js','style.css','tracker.js','tracker-core.js','motion.js','hands.js','recording.js','lighting.js']);
 const server=createServer(async (req,res)=>{
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);res.end();return;}
   try{
