@@ -8,7 +8,7 @@ export class HandDrag {
       if(!upper||!lower||!hand)throw Error('腕のリグが見つかりません');
       this.arms[side]={upper,lower,hand,upperRest:upper.quaternion.clone(),lowerRest:lower.quaternion.clone(),
         handRest:hand.quaternion.clone(),point:new T.Vector3(),target:new T.Vector3(),
-        handOrientationBase:null,handOrientationDelta:new T.Quaternion(),
+        handOrientationOffset:null,handOrientation:new T.Quaternion(),
         plane:new T.Plane(),held:false,mix:0};
     }
     this.ray=new T.Raycaster();this.ndc=new T.Vector2();
@@ -46,8 +46,8 @@ export class HandDrag {
   }
   resetOrientation(){
     for(const arm of Object.values(this.arms)){
-      arm.handOrientationBase=null;
-      arm.handOrientationDelta.identity();
+      arm.handOrientationOffset=null;
+      arm.handOrientation.identity();
     }
   }
   mapPoseVector(source,target,basis){
@@ -65,9 +65,13 @@ export class HandDrag {
     this.palmZ.crossVectors(this.palmX,this.palmY).normalize();
     this.palmMatrix.makeBasis(this.palmX,this.palmY,this.palmZ);
     this.palmRotation.setFromRotationMatrix(this.palmMatrix).normalize();
-    if(!arm.handOrientationBase)arm.handOrientationBase=this.palmRotation.clone();
-    this.orientationInverse.copy(arm.handOrientationBase).invert();
-    arm.handOrientationDelta.copy(this.palmRotation).multiply(this.orientationInverse);
+    if(!arm.handOrientationOffset){
+      arm.lower.getWorldQuaternion(this.parentRotation);
+      this.worldHand.copy(this.parentRotation).multiply(arm.handRest);
+      this.orientationInverse.copy(this.palmRotation).invert();
+      arm.handOrientationOffset=this.orientationInverse.clone().multiply(this.worldHand);
+    }
+    arm.handOrientation.copy(this.palmRotation);
   }
   release(side){this.arms[side].held=false;}
   releaseAll(){for(const side of ['L','R'])this.release(side);}
@@ -113,9 +117,9 @@ export class HandDrag {
       this.align(lower,lowerRest,hand.position,this.end.sub(this.elbow),this.solvedLower);
       lower.quaternion.copy(lowerRest).slerp(this.solvedLower,arm.mix);
       lower.updateWorldMatrix(false,true);
-      if(arm.handOrientationBase){
+      if(arm.handOrientationOffset){
         lower.getWorldQuaternion(this.parentRotation);
-        this.worldHand.copy(this.parentRotation).multiply(handRest).premultiply(arm.handOrientationDelta);
+        this.worldHand.copy(arm.handOrientation).multiply(arm.handOrientationOffset);
         this.parentInverse.copy(this.parentRotation).invert();
         this.solvedHand.copy(this.parentInverse).multiply(this.worldHand);
         this.handTarget.copy(handRest).slerp(this.solvedHand,arm.mix);
