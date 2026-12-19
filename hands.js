@@ -31,6 +31,10 @@ export class HandDrag {
     this.ray.setFromCamera(this.ndc.set(x,y),camera);
     this.ray.ray.intersectPlane(arm.plane,arm.target);
   }
+  track(side,x,y,camera){
+    if(!this.arms[side])return;
+    this.set(side,x,y,camera,!this.arms[side].held);
+  }
   release(side){this.arms[side].held=false;}
   releaseAll(){for(const side of ['L','R'])this.release(side);}
   align(bone,rest,axis,worldVector,result){
