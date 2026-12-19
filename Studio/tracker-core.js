@@ -17,7 +17,7 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
     baseOptions:baseOptions('face_landmarker.task'),runningMode:'VIDEO',
     numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true,canvas
   });
-  let pose=null,nextShoulder=0,shoulder=null;
+  let pose=null,nextShoulder=0,shoulder=null,arms=null;
   if(!lite){
     try{
       pose=await PoseLandmarker.createFromOptions(files,{
@@ -29,7 +29,6 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
   function track(image,time){
     const width=image.videoWidth||image.width,height=image.videoHeight||image.height;
     const result=face.detectForVideo(image,time);
-    let shoulder=null,arms=null;
     if(pose&&time>=nextShoulder){
       nextShoulder=time+165;
       const body=pose.detectForVideo(image,time);
@@ -38,6 +37,7 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
       shoulder=a?.visibility>.60&&b?.visibility>.60&&aw&&bw
         ? [Math.atan2((a.y-b.y)*height,(a.x-b.x)*width),Math.atan2(aw.z-bw.z,Math.abs(aw.x-bw.x)),Math.hypot((a.x-b.x)*width,(a.y-b.y)*height)/width]
         : null;
+      arms=null;
       const points=body.landmarks[0],world=body.worldLandmarks[0];
       if(points&&world){
         arms={};
