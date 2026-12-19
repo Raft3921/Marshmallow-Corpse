@@ -52,7 +52,7 @@ export class HandDrag {
         upper.quaternion.copy(upperRest);lower.quaternion.copy(lowerRest);hand.quaternion.copy(handRest);
         continue;
       }
-      if(arm.held)arm.point.lerp(arm.target,1-Math.exp(-dt*24));
+      if(arm.held)arm.point.lerp(arm.target,1-Math.exp(-dt*7));
       upper.getWorldPosition(this.shoulder);
       const scale=upper.getWorldScale(this.hint).y;
       const first=lower.position.length()*scale,second=hand.position.length()*scale;

@@ -1080,8 +1080,8 @@ function solve(packet, now){
       if(heldHands.has(side))continue;
       const wrist=packet.arms[side]?.wrist;
       if(wrist&&wrist[3]>=.55){
-        // The camera preview is mirrored; convert the tracked wrist to avatar-left/right NDC.
-        const x=1-wrist[0]*2;
+        // Pose landmarks use the unmirrored camera image; the avatar canvas is not mirrored.
+        const x=wrist[0]*2-1;
         const y=1-wrist[1]*2;
         hands.track(side,x,y,camera);
         armTracked=true;
