@@ -946,6 +946,7 @@ const videoOptions = {width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,m
 function resetTracking() {
   resetBlinks();
   samples=[];neutral=null;shoulderBase=null;target={};targetHead.identity();lastFace=0;
+  hands?.releaseAll();
   status.textContent='正面を向いて、力を抜いてください';
 }
 $('calibrate').onclick=resetTracking;
@@ -957,6 +958,7 @@ const smoothInput=(value,limit)=>clamp(value,-limit,limit);
 function solve(packet, now){
   if(!packet.face){
     status.textContent=neutral?'顔を探しています':'顔を中央に映してください';
+    hands?.releaseAll();
     return;
   }
   const q=trackingRotation(packet.matrix);
@@ -1072,7 +1074,25 @@ function solve(packet, now){
   const i=clamp((wide*.88+smile*.14)*(1-round)*(1-jaw*.68));
   const m=clamp(.72+close*.30-jaw*.74-round*.68-wide*.63);
   Object.assign(target,{'Jaw Open':jaw,A:a,E:e,O:o,U:u,I:i,M:m});
-  const label=b?'顔 ＋ 肩を追従中':'顔を追従中';
+  let armTracked=false;
+  if(packet.arms&&hands){
+    for(const side of ['L','R']){
+      if(heldHands.has(side))continue;
+      const wrist=packet.arms[side]?.wrist;
+      if(wrist&&wrist[3]>=.55){
+        // The camera preview is mirrored; convert the tracked wrist to avatar-left/right NDC.
+        const x=1-wrist[0]*2;
+        const y=1-wrist[1]*2;
+        hands.track(side,x,y,camera);
+        armTracked=true;
+      }else{
+        hands.release(side);
+      }
+    }
+  }else if(hands){
+    hands.releaseAll();
+  }
+  const label=armTracked?'顔 ＋ 肩・腕を追従中':b?'顔 ＋ 肩を追従中':'顔を追従中';
   if(status.textContent!==label)status.textContent=label;
 }
 async function listCameras(){
@@ -1088,6 +1108,7 @@ function stop(message='待機中'){
   session++;
   if(worker)worker.terminate();
   worker=null;pending=false;
+  hands?.releaseAll();
   mainTracker?.close();mainTracker=null;mainFrameCanvas=null;mainFrameContext=null;
   stream?.getTracks().forEach(track=>track.stop());
   stream=null;video.pause();video.srcObject=null;video.classList.remove('on');

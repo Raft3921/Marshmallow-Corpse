@@ -29,6 +29,7 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
   function track(image,time){
     const width=image.videoWidth||image.width,height=image.videoHeight||image.height;
     const result=face.detectForVideo(image,time);
+    let shoulder=null,arms=null;
     if(pose&&time>=nextShoulder){
       nextShoulder=time+165;
       const body=pose.detectForVideo(image,time);
@@ -37,6 +38,24 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
       shoulder=a?.visibility>.60&&b?.visibility>.60&&aw&&bw
         ? [Math.atan2((a.y-b.y)*height,(a.x-b.x)*width),Math.atan2(aw.z-bw.z,Math.abs(aw.x-bw.x)),Math.hypot((a.x-b.x)*width,(a.y-b.y)*height)/width]
         : null;
+      const points=body.landmarks[0],world=body.worldLandmarks[0];
+      if(points&&world){
+        arms={};
+        for(const [side,shoulderIndex,elbowIndex,wristIndex] of [['L',11,13,15],['R',12,14,16]]){
+          const shoulderPoint=points[shoulderIndex],elbowPoint=points[elbowIndex],wristPoint=points[wristIndex];
+          const shoulderWorld=world[shoulderIndex],elbowWorld=world[elbowIndex],wristWorld=world[wristIndex];
+          if(wristPoint&&wristWorld){
+            arms[side]={
+              shoulder:shoulderPoint?[shoulderPoint.x,shoulderPoint.y,shoulderPoint.z,shoulderPoint.visibility||0]:null,
+              elbow:elbowPoint?[elbowPoint.x,elbowPoint.y,elbowPoint.z,elbowPoint.visibility||0]:null,
+              wrist:[wristPoint.x,wristPoint.y,wristPoint.z,wristPoint.visibility||0],
+              worldShoulder:shoulderWorld?[shoulderWorld.x,shoulderWorld.y,shoulderWorld.z]:null,
+              worldElbow:elbowWorld?[elbowWorld.x,elbowWorld.y,elbowWorld.z]:null,
+              worldWrist:[wristWorld.x,wristWorld.y,wristWorld.z]
+            };
+          }
+        }
+      }
     }
     const landmarks=result.faceLandmarks[0],matrix=result.facialTransformationMatrixes[0]?.data;
     if(!landmarks||!matrix)return {type:'tracking'};
@@ -66,7 +85,7 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
       eyeShape([33,133],[[160,144],[159,145],[158,153]])
     ];
     return {type:'tracking',matrix,face:[center.x,center.y,eyeSpan],
-      eyes:pair.map(e=>e.width),apertures:pair.map(e=>e.aperture),mouth,scores,shoulder};
+      eyes:pair.map(e=>e.width),apertures:pair.map(e=>e.aperture),mouth,scores,shoulder,arms};
   }
   return {track,close(){pose?.close();face.close();}};
 }
