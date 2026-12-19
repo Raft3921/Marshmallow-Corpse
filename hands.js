@@ -8,7 +8,7 @@ export class HandDrag {
       if(!upper||!lower||!hand)throw Error('腕のリグが見つかりません');
       this.arms[side]={upper,lower,hand,upperRest:upper.quaternion.clone(),lowerRest:lower.quaternion.clone(),
         handRest:hand.quaternion.clone(),point:new T.Vector3(),target:new T.Vector3(),
-        handOrientationOffset:null,handOrientation:new T.Quaternion(),
+        handOrientationBase:null,handOrientationOffset:null,handOrientation:new T.Quaternion(),
         plane:new T.Plane(),held:false,mix:0};
     }
     this.ray=new T.Raycaster();this.ndc=new T.Vector2();
@@ -17,11 +17,13 @@ export class HandDrag {
     this.from=new T.Vector3();this.to=new T.Vector3();
     this.parentRotation=new T.Quaternion();this.rotation=new T.Quaternion();
     this.solvedUpper=new T.Quaternion();this.solvedLower=new T.Quaternion();this.solvedHand=new T.Quaternion();
-    this.poseVector=new T.Vector3();this.palmXInput=new T.Vector3();this.palmYInput=new T.Vector3();
+    this.poseVector=new T.Vector3();this.worldWristInput=new T.Vector3();
+    this.forearmX=new T.Vector3();this.forearmY=new T.Vector3();this.forearmZ=new T.Vector3();
+    this.palmXInput=new T.Vector3();this.palmYInput=new T.Vector3();
     this.palmX=new T.Vector3();this.palmY=new T.Vector3();this.palmZ=new T.Vector3();
     this.palmMatrix=new T.Matrix4();this.palmRotation=new T.Quaternion();
-    this.orientationInverse=new T.Quaternion();this.worldHand=new T.Quaternion();
-    this.parentInverse=new T.Quaternion();this.handTarget=new T.Quaternion();
+    this.forearmRotation=new T.Quaternion();this.orientationRelative=new T.Quaternion();
+    this.orientationInverse=new T.Quaternion();this.handTarget=new T.Quaternion();
   }
   set(side,x,y,camera,begin=false){
     const arm=this.arms[side];
@@ -37,41 +39,49 @@ export class HandDrag {
     this.ray.setFromCamera(this.ndc.set(x,y),camera);
     this.ray.ray.intersectPlane(arm.plane,arm.target);
   }
-  track(side,x,y,camera,pose=null,trackingBasis){
+  track(side,x,y,camera,pose=null){
     const arm=this.arms[side];
     if(!arm)return;
     this.set(side,x,y,camera,!this.arms[side].held);
-    const palm=pose?.palm,wrist=pose?.worldWrist;
-    if(palm&&wrist&&trackingBasis)this.trackOrientation(arm,palm,wrist,trackingBasis);
+    if(pose?.elbow?.[3]>=.55&&pose?.palm&&pose?.worldElbow&&pose?.worldWrist){
+      this.trackOrientation(arm,pose);
+    }
   }
   resetOrientation(){
     for(const arm of Object.values(this.arms)){
+      arm.handOrientationBase=null;
       arm.handOrientationOffset=null;
       arm.handOrientation.identity();
     }
   }
-  mapPoseVector(source,target,basis){
-    target.copy(source).applyQuaternion(basis);
-  }
-  trackOrientation(arm,palm,wrist,basis){
+  trackOrientation(arm,pose){
+    const {palm,worldElbow,worldWrist}=pose;
+    this.worldWristInput.fromArray(worldWrist);
+    this.forearmY.subVectors(this.worldWristInput,this.poseVector.fromArray(worldElbow));
     this.palmXInput.fromArray(palm.pinky).sub(this.poseVector.fromArray(palm.index));
-    this.palmYInput.fromArray(palm.index).sub(this.poseVector.fromArray(wrist));
-    this.mapPoseVector(this.palmXInput,this.palmX,basis);
-    this.mapPoseVector(this.palmYInput,this.palmY,basis);
-    if(this.palmX.lengthSq()<1e-7||this.palmY.lengthSq()<1e-7)return;
-    this.palmX.normalize();
-    this.palmY.addScaledVector(this.palmX,-this.palmY.dot(this.palmX)).normalize();
+    this.palmYInput.fromArray(palm.index).add(this.poseVector.fromArray(palm.pinky))
+      .multiplyScalar(.5).sub(this.worldWristInput);
+    if(this.forearmY.lengthSq()<1e-7||this.palmXInput.lengthSq()<1e-7||this.palmYInput.lengthSq()<1e-7)return;
+    this.forearmY.normalize();
+    this.forearmX.copy(this.palmXInput).addScaledVector(this.forearmY,-this.palmXInput.dot(this.forearmY));
+    if(this.forearmX.lengthSq()<1e-7)return;
+    this.forearmX.normalize();
+    this.forearmZ.crossVectors(this.forearmX,this.forearmY).normalize();
+    this.palmX.copy(this.forearmX);
+    this.palmY.copy(this.palmYInput).addScaledVector(this.palmX,-this.palmYInput.dot(this.palmX)).normalize();
     if(this.palmY.lengthSq()<1e-7)return;
     this.palmZ.crossVectors(this.palmX,this.palmY).normalize();
+    this.palmMatrix.makeBasis(this.forearmX,this.forearmY,this.forearmZ);
+    this.forearmRotation.setFromRotationMatrix(this.palmMatrix).invert();
     this.palmMatrix.makeBasis(this.palmX,this.palmY,this.palmZ);
     this.palmRotation.setFromRotationMatrix(this.palmMatrix).normalize();
-    if(!arm.handOrientationOffset){
-      arm.lower.getWorldQuaternion(this.parentRotation);
-      this.worldHand.copy(this.parentRotation).multiply(arm.handRest);
-      this.orientationInverse.copy(this.palmRotation).invert();
-      arm.handOrientationOffset=this.orientationInverse.clone().multiply(this.worldHand);
+    this.orientationRelative.copy(this.forearmRotation).multiply(this.palmRotation);
+    if(!arm.handOrientationBase){
+      arm.handOrientationBase=this.orientationRelative.clone();
+      this.orientationInverse.copy(arm.handOrientationBase).invert();
+      arm.handOrientationOffset=arm.handRest.clone().multiply(this.orientationInverse);
     }
-    arm.handOrientation.copy(this.palmRotation);
+    arm.handOrientation.copy(this.orientationRelative);
   }
   release(side){this.arms[side].held=false;}
   releaseAll(){for(const side of ['L','R'])this.release(side);}
@@ -117,11 +127,8 @@ export class HandDrag {
       this.align(lower,lowerRest,hand.position,this.end.sub(this.elbow),this.solvedLower);
       lower.quaternion.copy(lowerRest).slerp(this.solvedLower,arm.mix);
       lower.updateWorldMatrix(false,true);
-      if(arm.handOrientationOffset){
-        lower.getWorldQuaternion(this.parentRotation);
-        this.worldHand.copy(arm.handOrientation).multiply(arm.handOrientationOffset);
-        this.parentInverse.copy(this.parentRotation).invert();
-        this.solvedHand.copy(this.parentInverse).multiply(this.worldHand);
+      if(arm.handOrientationBase&&arm.handOrientationOffset){
+        this.solvedHand.copy(arm.handOrientationOffset).multiply(arm.handOrientation);
         this.handTarget.copy(handRest).slerp(this.solvedHand,arm.mix);
         hand.quaternion.slerp(this.handTarget,1-Math.exp(-dt*9));
       }else hand.quaternion.copy(handRest);
