@@ -30,7 +30,7 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
     const width=image.videoWidth||image.width,height=image.videoHeight||image.height;
     const result=face.detectForVideo(image,time);
     if(pose&&time>=nextShoulder){
-      nextShoulder=time+165;
+      nextShoulder=time+60;
       const body=pose.detectForVideo(image,time);
       const a=body.landmarks[0]?.[11],b=body.landmarks[0]?.[12];
       const aw=body.worldLandmarks[0]?.[11],bw=body.worldLandmarks[0]?.[12];
@@ -44,11 +44,17 @@ export async function createFaceTracker({lite=false, canvas=null}={}) {
         for(const [side,shoulderIndex,elbowIndex,wristIndex] of [['L',11,13,15],['R',12,14,16]]){
           const shoulderPoint=points[shoulderIndex],elbowPoint=points[elbowIndex],wristPoint=points[wristIndex];
           const shoulderWorld=world[shoulderIndex],elbowWorld=world[elbowIndex],wristWorld=world[wristIndex];
+          const indexIndex=side==='L'?19:20,pinkyIndex=side==='L'?17:18;
+          const indexPoint=points[indexIndex],pinkyPoint=points[pinkyIndex];
+          const indexWorld=world[indexIndex],pinkyWorld=world[pinkyIndex];
           if(wristPoint&&wristWorld){
             arms[side]={
               shoulder:shoulderPoint?[shoulderPoint.x,shoulderPoint.y,shoulderPoint.z,shoulderPoint.visibility||0]:null,
               elbow:elbowPoint?[elbowPoint.x,elbowPoint.y,elbowPoint.z,elbowPoint.visibility||0]:null,
               wrist:[wristPoint.x,wristPoint.y,wristPoint.z,wristPoint.visibility||0],
+              palm:indexPoint?.visibility>.35&&pinkyPoint?.visibility>.35&&indexWorld&&pinkyWorld
+                ? {index:[indexWorld.x,indexWorld.y,indexWorld.z],pinky:[pinkyWorld.x,pinkyWorld.y,pinkyWorld.z]}
+                : null,
               worldShoulder:shoulderWorld?[shoulderWorld.x,shoulderWorld.y,shoulderWorld.z]:null,
               worldElbow:elbowWorld?[elbowWorld.x,elbowWorld.y,elbowWorld.z]:null,
               worldWrist:[wristWorld.x,wristWorld.y,wristWorld.z]

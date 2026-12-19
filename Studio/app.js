@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { GarmentMotion, HaloPull, SoftHair } from './motion.js';
-import { HandDrag } from './hands.js';
+import { HandDrag } from './hands.js?v=20261219-0923';
 import { AvatarRecorder } from './recording.js';
 import { HaloGlow, installContactShadows } from './lighting.js?v=20261218-2246';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
@@ -947,6 +947,7 @@ function resetTracking() {
   resetBlinks();
   samples=[];neutral=null;shoulderBase=null;target={};targetHead.identity();lastFace=0;
   hands?.releaseAll();
+  hands?.resetOrientation();
   status.textContent='正面を向いて、力を抜いてください';
 }
 $('calibrate').onclick=resetTracking;
@@ -1083,7 +1084,7 @@ function solve(packet, now){
         // Pose landmarks use the unmirrored camera image; the avatar canvas is not mirrored.
         const x=wrist[0]*2-1;
         const y=1-wrist[1]*2;
-        hands.track(side,x,y,camera);
+        hands.track(side,x,y,camera,packet.arms[side],screenBasis);
         armTracked=true;
       }else{
         hands.release(side);
@@ -1146,7 +1147,7 @@ async function start(){
       await startMainTracker(id);
       return;
     }
-    worker=new Worker('./tracker.js');
+    worker=new Worker('./tracker.js?v=20261219-0923');
     const active=worker;
     worker.onerror=event=>{
       if(worker!==active)return;
@@ -1173,7 +1174,7 @@ async function startMainTracker(id){
   if(id!==session)return;
   if(worker){worker.terminate();worker=null;}
   status.textContent='スマホ向け顔追跡を準備しています';
-  const {createFaceTracker}=await import('./tracker-core.js');
+  const {createFaceTracker}=await import('./tracker-core.js?v=20261219-0923');
   const taskCanvas=document.createElement('canvas');taskCanvas.width=1;taskCanvas.height=1;
   const tracker=await createFaceTracker({lite:compactDevice,canvas:taskCanvas});
   if(id!==session){tracker.close();return;}
