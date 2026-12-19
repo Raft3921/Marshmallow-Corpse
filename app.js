@@ -1080,7 +1080,7 @@ function solve(packet, now){
       if(heldHands.has(side))continue;
       const wrist=packet.arms[side]?.wrist;
       if(wrist&&wrist[3]>=.55){
-        const x=1-wrist[0]*2;
+        const x=wrist[0]*2-1;
         const y=1-wrist[1]*2;
         hands.track(side,x,y,camera);
         armTracked=true;
